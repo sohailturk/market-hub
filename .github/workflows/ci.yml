@@ -58,6 +58,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build config package
+        run: pnpm --filter @markethub/config build
+
       - name: Build API
         run: pnpm --filter @markethub/api build
 
