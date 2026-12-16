@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.turbo/
+.next/
+test-results/
+playwright-report/
+.env
+.env.*
+everything.md
+opencode.json

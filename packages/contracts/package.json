@@ -1,0 +1,8 @@
+{
+  "name": "@markethub/contracts",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "lint": "eslint src"
+  }
+}

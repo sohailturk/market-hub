@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:18
+    profiles: ["core"]
+    environment:
+      POSTGRES_USER: markethub_owner
+      POSTGRES_PASSWORD: markethub_owner_dev
+      POSTGRES_DB: markethub
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U markethub_owner -d markethub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes: ["pgdata:/var/lib/postgresql"]
+
+  redis:
+    image: redis:8
+    profiles: ["core"]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    profiles: ["core"]
+    ports: ["1025:1025", "8025:8025"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    profiles: ["core"]
+    ports: ["18080:80"]
+    volumes: ["./nginx/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+
+volumes:
+  pgdata: {}

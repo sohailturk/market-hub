@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: '12.29.0'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build
+        run: pnpm build
+
+      - name: Unit tests
+        run: pnpm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: checks
+    env:
+      DATABASE_URL: postgresql://markethub_owner:markethub_owner_dev@localhost:5432/markethub
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: '12.29.0'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build API
+        run: pnpm --filter @markethub/api build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @markethub/web exec playwright install --with-deps chromium
+
+      - name: Start core services
+        run: docker compose -f infra/docker-compose.yml --profile core up -d
+
+      - name: Start API on the runner
+        run: |
+          pnpm --filter @markethub/api start > /tmp/api.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3001/health >/dev/null; then
+              echo "API healthy on http://localhost:3001/health"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Timed out after 60s waiting for http://localhost:3001/health"
+          cat /tmp/api.log || true
+          exit 1
+
+      - name: Wait for Nginx to API
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:18080/api/health >/dev/null; then
+              echo "Nginx -> API healthy on http://localhost:18080/api/health"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Timed out after 60s waiting for http://localhost:18080/api/health"
+          curl -sS -i http://localhost:18080/api/health || true
+          exit 1
+
+      - name: Start web dev server
+        run: |
+          pnpm --filter @markethub/web dev > /tmp/web.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:18080/ >/dev/null; then
+              echo "Web healthy on http://localhost:18080/"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Timed out after 60s waiting for http://localhost:18080/"
+          cat /tmp/web.log || true
+          exit 1
+
+      - name: Playwright smoke test
+        run: pnpm --filter @markethub/web test:e2e
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-logs
+          path: |
+            /tmp/api.log
+            /tmp/web.log
+
+      - if: always()
+        name: Stop core services
+        run: docker compose -f infra/docker-compose.yml --profile core down
