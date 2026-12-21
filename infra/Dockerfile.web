@@ -1,6 +1,6 @@
 # MarketHub web — hardened production image (M13, ADR-0011/0012).
 # Next.js standalone output, pinned Node 24 Alpine, non-root.
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 WORKDIR /app
 
 FROM base AS deps

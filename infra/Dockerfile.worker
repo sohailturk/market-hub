@@ -1,6 +1,6 @@
 # MarketHub worker — hardened production image (M13, ADR-0011/0012).
 # Multi-stage, pinned Node 24 Alpine, non-root, no build tools in runner.
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 WORKDIR /app
 
 FROM base AS deps
