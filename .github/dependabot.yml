@@ -1,0 +1,32 @@
+# Automated dependency updates (M13, ADR-0011). Minor/patch updates are
+# grouped into one PR per ecosystem; majors arrive individually for review.
+# AGENTS.md §14: no dependency lands without CI (lint/typecheck/test/build
+# plus the container builds) going green on its PR.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: "/infra"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]

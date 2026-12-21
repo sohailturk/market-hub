@@ -9,6 +9,23 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      MIGRATE_DATABASE_URL: postgresql://markethub_owner:markethub_owner_dev@localhost:5432/markethub
+      DATABASE_URL: postgresql://markethub_app:markethub_app_dev@localhost:5432/markethub
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: markethub_owner
+          POSTGRES_PASSWORD: markethub_owner_dev
+          POSTGRES_DB: markethub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U markethub_owner -d markethub"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
 
@@ -23,6 +40,15 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Apply database migrations
+        env:
+          DATABASE_URL: ${{ env.MIGRATE_DATABASE_URL }}
+        run: pnpm --filter @markethub/api prisma:migrate:deploy
+
+      - name: Create non-owner application role
+        run: |
+          PGPASSWORD=markethub_owner_dev psql -h localhost -U markethub_owner -d markethub -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='markethub_app') THEN CREATE ROLE markethub_app LOGIN PASSWORD 'markethub_app_dev' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE; END IF; END \$\$;"
 
       - name: Lint
         run: pnpm lint
@@ -33,7 +59,7 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Unit tests
+      - name: Unit tests (as non-owner markethub_app so RLS is exercised)
         run: pnpm test
 
   e2e:
@@ -41,8 +67,15 @@ jobs:
     timeout-minutes: 15
     needs: checks
     env:
-      DATABASE_URL: postgresql://markethub_owner:markethub_owner_dev@localhost:5432/markethub
+      DATABASE_URL: postgresql://markethub_app:markethub_app_dev@localhost:5432/markethub
+      MIGRATE_DATABASE_URL: postgresql://markethub_owner:markethub_owner_dev@localhost:5432/markethub
       REDIS_URL: redis://localhost:6379
+      ACCESS_TOKEN_SECRET: markethub-e2e-access-secret-0123456789abcdef
+      REFRESH_TOKEN_SECRET: markethub-e2e-refresh-secret-0123456789abcdef
+      APP_ORIGIN: http://localhost:18080
+      MAIL_HOST: localhost
+      MAIL_PORT: "1025"
+      MAIL_FROM: "MarketHub <no-reply@markethub.local>"
     steps:
       - uses: actions/checkout@v7
 
@@ -57,6 +90,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Build contracts package
+        run: pnpm --filter @markethub/contracts build
 
       - name: Build config package
         run: pnpm --filter @markethub/config build
@@ -69,6 +105,18 @@ jobs:
 
       - name: Start core services
         run: docker compose -f infra/docker-compose.yml --profile core up -d
+
+      - name: Apply database migrations
+        env:
+          DATABASE_URL: ${{ env.MIGRATE_DATABASE_URL }}
+        run: |
+          for i in $(seq 1 60); do
+            if docker compose -f infra/docker-compose.yml exec -T postgres pg_isready -U markethub_owner -d markethub >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          pnpm --filter @markethub/api prisma:migrate:deploy
 
       - name: Start API on the runner
         run: |
@@ -111,7 +159,7 @@ jobs:
           cat /tmp/web.log || true
           exit 1
 
-      - name: Playwright smoke test
+      - name: Playwright e2e tests
         run: pnpm --filter @markethub/web test:e2e
 
       - if: failure()
@@ -125,3 +173,51 @@ jobs:
       - if: always()
         name: Stop core services
         run: docker compose -f infra/docker-compose.yml --profile core down
+
+  # M13 (ADR-0011/0012): the hardened production images must build, and the
+  # observability/compose configuration must be valid, on every change.
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: checks
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate observability config
+        run: |
+          python3 -c "import json; json.load(open('infra/observability/grafana/dashboards/checkout.json')); print('dashboard JSON valid')"
+          docker run --rm --entrypoint promtool -v "$PWD/infra/observability:/etc/prometheus:ro" prom/prometheus:v2.54.1 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/infra/observability/otel-collector.yml:/etc/otelcol/config.yml:ro" otel/opentelemetry-collector-contrib:0.109.0 validate --config=/etc/otelcol/config.yml
+          docker compose -f infra/docker-compose.yml --profile observability config -q
+          echo "prometheus + collector + compose (observability profile) valid"
+
+      - name: Validate production overlay (dummy secrets)
+        env:
+          POSTGRES_PASSWORD: ci-dummy-postgres-password
+          MARKETHUB_APP_PASSWORD: ci-dummy-app-password
+          REDIS_PASSWORD: ci-dummy-redis-password
+          APP_ORIGIN: http://localhost:18080
+          ACCESS_TOKEN_SECRET: ci-dummy-access-secret-0123456789abcdef
+          REFRESH_TOKEN_SECRET: ci-dummy-refresh-secret-0123456789abcdef
+          PAYMENT_WEBHOOK_SECRET: ci-dummy-webhook-secret-0123456789ab
+          S3_ENDPOINT: http://seaweedfs:8888
+          S3_ACCESS_KEY: ci-dummy-access-key
+          S3_SECRET_KEY: ci-dummy-secret-key
+        run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --profile core --profile observability config -q
+
+      - name: Build hardened API image
+        run: docker build -f infra/Dockerfile.api -t markethub-api:ci .
+
+      - name: Build hardened worker image
+        run: docker build -f infra/Dockerfile.worker -t markethub-worker:ci .
+
+      - name: Build hardened web image
+        run: docker build -f infra/Dockerfile.web -t markethub-web:ci .
+
+      - name: Images run as non-root
+        run: |
+          for img in markethub-api:ci markethub-worker:ci markethub-web:ci; do
+            user=$(docker image inspect "$img" --format '{{.Config.User}}')
+            test "$user" = "node" || { echo "$img runs as '$user', expected 'node'"; exit 1; }
+            echo "$img runs as node"
+          done

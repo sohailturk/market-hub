@@ -3,6 +3,13 @@ packages:
   - "packages/*"
 allowBuilds:
   "@parcel/watcher": true
+  "@prisma/engines": true
+  argon2: true
+  esbuild: true
+  msgpackr-extract: true
+  msw: true
+  prisma: true
+  protobufjs: true
 minimumReleaseAgeExclude:
   - "@next/eslint-plugin-next@16.5.2"
   - eslint-config-next@16.5.2

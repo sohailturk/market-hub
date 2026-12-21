@@ -1,0 +1,72 @@
+{
+  "uid": "markethub-checkout",
+  "title": "MarketHub — Checkout & API (M13)",
+  "description": "Checkout attempts/outcomes, order creation, latency and worker/outbox health. Series come from prom-client in the API (job markethub-api) and worker (job markethub-worker).",
+  "tags": ["markethub", "checkout"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Checkout attempts /s by outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "markethub-prometheus" },
+      "targets": [{ "expr": "sum by(outcome) (rate(checkout_attempts_total[5m]))", "legendFormat": "{{outcome}}" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Orders created /s",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "markethub-prometheus" },
+      "targets": [{ "expr": "sum by(currency) (rate(orders_created_total[5m]))", "legendFormat": "{{currency}}" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Checkout duration p95 (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "markethub-prometheus" },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(checkout_duration_seconds_bucket[5m])) by(le, outcome))", "legendFormat": "p95 {{outcome}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "HTTP 5xx /s by route",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "markethub-prometheus" },
+      "targets": [{ "expr": "sum by(route) (rate(http_requests_total{status_code=~\"5..\"}[5m]))", "legendFormat": "{{route}}" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "HTTP duration p95 (s) by route",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "markethub-prometheus" },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by(le, route))", "legendFormat": "p95 {{route}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Worker jobs processed /s by queue & outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "markethub-prometheus" },
+      "targets": [{ "expr": "sum by(queue, outcome) (rate(worker_jobs_processed_total[5m]))", "legendFormat": "{{queue}} {{outcome}}" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Outbox published vs failed /s by type",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "markethub-prometheus" },
+      "targets": [
+        { "expr": "sum by(type) (rate(outbox_events_published_total[5m]))", "legendFormat": "published {{type}}" },
+        { "expr": "sum by(type) (rate(outbox_events_failed_total[5m]))", "legendFormat": "failed {{type}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 8, "type": "stat", "title": "Scrape targets up",
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 32 },
+      "datasource": { "type": "prometheus", "uid": "markethub-prometheus" },
+      "targets": [{ "expr": "up{job=~\"markethub-.*\"}", "legendFormat": "{{job}} {{instance}}" }],
+      "fieldConfig": { "defaults": {}, "overrides": [] }
+    }
+  ]
+}

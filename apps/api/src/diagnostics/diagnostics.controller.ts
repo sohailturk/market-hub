@@ -1,5 +1,7 @@
 import { Controller, Get, NotFoundException } from '@nestjs/common';
+import { Public } from '../common/http/public.decorator';
 
+@Public()
 @Controller('__diag')
 export class DiagnosticsController {
   @Get('not-found')

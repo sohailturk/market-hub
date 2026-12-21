@@ -109,21 +109,23 @@ None of these questions changes an accepted decision. They record gaps; they do 
 
 ### Identity, database and catalogue
 
-| ID | Topic | Source |
-|---|---|---|
-| OPEN-AUTH-1 | Access/refresh token lifetimes and absolute session lifetime. | ADR-0004 |
-| OPEN-AUTH-2 | Concurrent refresh handling without false reuse detection. | ADR-0004 |
-| OPEN-AUTH-3 | Hash function and salting for refresh and single-use tokens. | ADR-0004 |
-| OPEN-AUTH-4 | Logout revocation semantics. | ADR-0004 |
-| OPEN-AUTH-5 | Access-JWT claims and whether `platform_role` is included. | ADR-0004 |
-| OPEN-DB-1 | Verified Prisma 7 CLI syntax for `migrate dev --create-only`. | ADR-0002 |
-| OPEN-DB-2 | Verified PostgreSQL 18 `uuidv7()` support and server version. | ADR-0002 |
-| OPEN-DB-3 | Migration runner and owner-role credential handling in deployment. | ADR-0002 |
-| OPEN-DB-4 | CI check that Prisma schema and applied SQL agree. | ADR-0002 |
-| OPEN-CAT-1 | Uniqueness scope for `Product.slug` and `Category.slug`. | ERD |
-| OPEN-CAT-2 | Deletion behavior for a category referenced by products, child categories or other records. | ERD; US-21 |
-| OPEN-INV-1 | Whether `InventoryItem` is created with the variant or lazily. | ERD |
-| OPEN-CHECKOUT-1 | Idempotency-Key reuse with a different request body. | ERD; US-13 |
+`OPEN-AUTH-1` to `OPEN-AUTH-5` were resolved by the human project owner on 2026-12-16. The resolutions are recorded in ADR-0004 and the status column below cites the decision. `OPEN-AUTH-2` is only partially resolved: the client coordination rule and the 5-second grace window are approved, but the precise server-side grace/replay mechanism remains open.
+
+| ID | Topic | Source | Status |
+|---|---|---|---|---|
+| OPEN-AUTH-1 | Access/refresh token lifetimes and absolute session lifetime. | ADR-0004 | RESOLVED 2026-12-16 — ADR-0004 Decisions 1, 2 and 10: access 10 minutes, refresh 7 days, absolute session 30 days that refresh cannot extend. |
+| OPEN-AUTH-2 | Concurrent refresh handling without false reuse detection. | ADR-0004 | PARTIALLY RESOLVED 2026-12-16 — ADR-0004 Decision 4: client single-flight coordination and a 5-second grace window approved. The precise server-side grace-window and replay-handling mechanism remains OPEN and blocks refresh-rotation implementation. |
+| OPEN-AUTH-3 | Hash function and salting for refresh and single-use tokens. | ADR-0004 | RESOLVED 2026-12-16 — ADR-0004 Decisions 2 and 8: unsalted SHA-256, at least 256 bits of CSPRNG entropy, raw tokens never stored. |
+| OPEN-AUTH-4 | Logout revocation semantics. | ADR-0004 | RESOLVED 2026-12-16 — ADR-0004 Decision 11: revoke the presented token family only; other sessions and families are unaffected. |
+| OPEN-AUTH-5 | Access-JWT claims and whether `platform_role` is included. | ADR-0004 | RESOLVED 2026-12-16 — ADR-0004 Decision 12: `sub` and `platform_role` (CUSTOMER or ADMIN) only; merchant permissions and authorization are resolved server-side, never from claims. |
+| OPEN-DB-1 | Verified Prisma 7 CLI syntax for `migrate dev --create-only`. | ADR-0002 | Open. |
+| OPEN-DB-2 | Verified PostgreSQL 18 `uuidv7()` support and server version. | ADR-0002 | Open. |
+| OPEN-DB-3 | Migration runner and owner-role credential handling in deployment. | ADR-0002 | Open. |
+| OPEN-DB-4 | CI check that Prisma schema and applied SQL agree. | ADR-0002 | Open. |
+| OPEN-CAT-1 | Uniqueness scope for `Product.slug` and `Category.slug`. | ERD | Open. |
+| OPEN-CAT-2 | Deletion behavior for a category referenced by products, child categories or other records. | ERD; US-21 | Open. |
+| OPEN-INV-1 | Whether `InventoryItem` is created with the variant or lazily. | ERD | Open. |
+| OPEN-CHECKOUT-1 | Idempotency-Key reuse with a different request body. | ERD; US-13 | Open. |
 
 ## M0 closure impact
 

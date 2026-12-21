@@ -42,6 +42,8 @@ Each accepted record notes that it is **fixed by the project source**, not separ
 | [ADR-0008](0008-payment-port-fake-provider.md) | `PaymentPort` with a fake payment provider | Accepted |
 | [ADR-0009](0009-postgres-search-fallback.md) | PostgreSQL search fallback behind `SearchPort` | Accepted |
 | [ADR-0010](0010-nginx-single-origin.md) | Nginx single-origin deployment | Accepted |
+| [ADR-0011](0011-observability-opentelemetry-prometheus-grafana.md) | OpenTelemetry traces (API → outbox → worker), Prometheus metrics, Grafana checkout dashboard | Accepted |
+| [ADR-0012](0012-hardened-containers-and-production-deployment.md) | Hardened container images, complete CI + Dependabot, production deployment by env-var adapter swap | Accepted |
 
 ## Numbering and naming
 

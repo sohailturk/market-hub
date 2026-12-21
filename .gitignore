@@ -3,8 +3,10 @@ dist/
 .turbo/
 .next/
 test-results/
+images
 playwright-report/
 .env
 .env.*
 everything.md
 opencode.json
+apps/api/src/generated/

@@ -1,0 +1,18 @@
+# Prometheus scrape config (M13, ADR-0011).
+# API runs on the host in dev (host.docker.internal:3001, as with Nginx);
+# in the production overlay api/worker are compose services (`api:3001`,
+# `worker:9464`) and the host target simply goes down.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: markethub-api
+    static_configs:
+      - targets: ["api:3001", "host.docker.internal:3001"]
+  - job_name: markethub-worker
+    static_configs:
+      - targets: ["worker:9464"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

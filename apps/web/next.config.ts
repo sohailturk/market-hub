@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // M13/M14: standalone output for the hardened infra/Dockerfile.web.
+  output: "standalone",
   turbopack: {
     rules: {
       "*.css": {

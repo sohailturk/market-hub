@@ -4,10 +4,12 @@ import {
   HealthCheckService,
   HealthIndicatorService,
 } from '@nestjs/terminus';
+import { Public } from '../common/http/public.decorator';
 import { PgHealthIndicator } from './pg.health';
 import { RedisHealthIndicator } from './redis.health';
 import { ShutdownService } from './shutdown.service';
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(

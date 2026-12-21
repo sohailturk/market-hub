@@ -9,6 +9,6 @@
     "outDir": "dist",
     "sourceMap": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node", "jest"]
   }
 }

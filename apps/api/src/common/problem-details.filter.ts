@@ -62,7 +62,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     } else {
       status = 500;
       title = 'Internal Server Error';
-      detail = 'An unexpected error occurred.';
+      detail = exception instanceof Error ? exception.message : String(exception);
+      console.error('UNHANDLED EXCEPTION', exception);
       this.logger.error(
         { err: exception, requestId: this.cls.getId() },
         'unhandled exception',
